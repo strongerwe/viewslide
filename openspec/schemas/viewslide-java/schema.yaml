@@ -1,0 +1,61 @@
+name: viewslide-java
+version: 1
+description: viewslide 中文 Java SDK 工作流，确认规格和设计后拆分任务，按验收场景实施与评审
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: 需求来源、变更范围、能力与影响
+    template: proposal.md
+    instruction: |
+      说明为什么改、改什么以及如何验收。核对现有规范和在途变更，区分已确认的需求与待讨论的建议。
+      新能力使用 kebab-case 命名，已有能力沿用原名。每项受影响能力对应一份增量规格。
+      若仅调整实现，写明调用方可观察到的哪些行为必须保持不变。
+    requires: []
+
+  - id: specs
+    generates: specs/*/spec.md
+    description: 按能力编写增量规格与可验证的验收场景
+    template: spec.md
+    instruction: |
+      在 specs/<capability>/spec.md 中按需使用 ADDED、MODIFIED、REMOVED、RENAMED Requirements。
+      新能力的 Purpose 正文至少 50 个字符，以通过归档后主规格的严格校验。
+      修改时复制原需求和全部场景再修订，删除时说明原因与迁移方式，重命名用 FROM 和 TO。
+      每项新增或修改的 Requirement 包含 SHALL 或 MUST，以及至少一个四级 Scenario。
+      按风险覆盖正常、边界和异常路径。替换模板中的示例编号和占位内容。
+    requires: [proposal]
+
+  - id: design
+    generates: design.md
+    description: SDK 设计、方案取舍与验证计划
+    template: design.md
+    instruction: |
+      根据提案说明方案、备选、取舍与风险。与规格并行编写时，在送审前补齐 AC 映射。
+      只保留本次涉及的设计章节。将接口契约、相关示例和待决问题汇总到 design.md，同版送审。
+      展示提案、规格、设计和待确认事项。用户明确确认当前版本前，不创建确认记录或任务清单。
+    requires: [proposal]
+
+  - id: design-confirmation
+    generates: design-confirmation.md
+    description: 记录当前规格与设计的确认依据和版本
+    template: design-confirmation.md
+    instruction: |
+      这是必需的人工确认步骤。未获明确批准时列出待审文件和问题，等待用户答复，不创建文件或继续拆任务。
+      确认后核对人工修订，将提案、规格、设计及相关附件记入同一版本。用可还原原文的 Git 提交号和路径标识材料。
+      未提交的材料按原相对路径保存在变更目录的 baseline/v1/ 下。再次确认时递增版本并保留历史，记录差异和受影响 AC。
+    requires: [specs, design]
+
+  - id: tasks
+    generates: tasks.md
+    description: 对应验收场景的实施、验证和评审任务
+    template: tasks.md
+    instruction: |
+      先核对确认依据和当前材料。缺少确认或内容已变化时，展示待确认内容，重新确认后再拆分任务。
+      按依赖顺序分组，使用 "## 数字. 标题" 和 "- [ ] X.Y " 格式。保留人工修订与仍有效的完成状态。
+    requires: [specs, design, design-confirmation]
+
+apply:
+  requires: [design-confirmation, tasks]
+  tracks: tasks.md
+  instruction: |
+    对照确认记录核实当前规格和设计，逐项执行 tasks.md，验证通过后再勾选。
+    按 AC 记录验证结果、未覆盖场景与回滚办法。评审发现问题时追加修复、回归与复审任务。
