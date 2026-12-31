@@ -1,0 +1,8 @@
+<project name="viewslide-reports">
+  <target name="check" unless="is.parent">
+    <exec executable="${java.home}/bin/java" failonerror="true">
+      <arg value="${maven.multiModuleProjectDirectory}/scripts/CheckTests.java"/>
+      <arg value="${project.build.directory}/surefire-reports"/>
+    </exec>
+  </target>
+</project>

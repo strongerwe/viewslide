@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.strongerwe</groupId>
+    <artifactId>viewslide-provider</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+  </parent>
+  <artifactId>viewslide-sqray</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.strongerwe</groupId>
+      <artifactId>viewslide-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.strongerwe</groupId>
+      <artifactId>viewslide-testkit</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.strongerwe</groupId>
+      <artifactId>viewslide-dzi</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+          <includes>
+            <include>**/*Test.java</include>
+            <include>**/${sqray.integration}.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>require-sqray-integration</id>
+            <phase>verify</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target if="sqray.integration">
+                <exec executable="${java.home}/bin/java" failonerror="true">
+                  <arg value="${maven.multiModuleProjectDirectory}/scripts/CheckTests.java"/>
+                  <arg value="${project.build.directory}/surefire-reports"/>
+                  <arg value="io.github.strongerwe.viewslide.sqray.${sqray.integration}"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.strongerwe</groupId>
+    <artifactId>viewslide-provider</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+  </parent>
+  <artifactId>viewslide-openslide</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.strongerwe</groupId>
+      <artifactId>viewslide-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openslide</groupId>
+      <artifactId>openslide-java</artifactId>
+      <version>0.13.0</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.strongerwe</groupId>
+      <artifactId>viewslide-dzi</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>--enable-native-access=ALL-UNNAMED</argLine>
+          <includes><include>**/${openslide.test}.java</include></includes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>require-plugin-report</id>
+            <phase>verify</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <available file="${project.build.directory}/surefire-reports/TEST-io.github.strongerwe.viewslide.openslide.${openslide.test}.xml" property="ran.plugin"/>
+                <fail unless="ran.plugin" message="Expected plugin integration report missing"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
