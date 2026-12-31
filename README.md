@@ -18,11 +18,13 @@ viewslide 是基于 Java 25 的数字病理切片解析 SDK 预览版。默认�
 | [viewslide-dzi](viewslide-dzi/README.md) | 生成 Deep Zoom 描述、展示瓦片和调色区域 | 默认 |
 | [viewslide-testkit](viewslide-testkit/README.md) | 用合成坐标图核对读取位置和资源释放 | 默认 |
 | [viewslide-provider](viewslide-provider/README.md) | 读片插件的父 POM，管理插件选择和验收条件 | 默认只处理 POM |
-| [viewslide-openslide](viewslide-provider/viewslide-openslide/README.md) | 通过 OpenSlide 试接分块 TIFF 和 Aperio SVS | 按需 |
+| [viewslide-openslide](viewslide-provider/viewslide-openslide/README.md) | 通过 OpenSlide 试接分块 TIFF、Aperio SVS 和显式启用的 NDPI | 按需 |
 | [viewslide-sqray](viewslide-provider/viewslide-sqray/README.md) | 通过 Sqray 试接明场 SDPC | 按需 |
 | [viewslide-benchmark](viewslide-benchmark/README.md) | 对比关闭缓存、首次读取和命中的耗时 | `-Pbenchmark` |
 | [example](example/README.md) | 管理示例的 SDK 依赖版本、编译配置与测试入口 | 独立父 POM |
 | [example-consumer](example/example-consumer/README.md) | 用已安装的 SDK 构件验证区域读取和 DZI 瓦片 | 由 `example` 聚合 |
+| [example-openslide](example/example-openslide/README.md) | 比较同网格 ROI 与 PNG，支持显式试读 NDPI | `example` 的 `-Ptest-openslide` |
+| [example-sqray](example/example-sqray/README.md) | 读取明场 SDPC 的 PNG 瓦片、展示区域并复读原图 | `example` 的 `-Ptest-sqray` |
 
 ## 构建与验证
 
@@ -32,4 +34,4 @@ viewslide 是基于 Java 25 的数字病理切片解析 SDK 预览版。默认�
 
 第一次接入可从[示例工程](example/README.md)开始，无需真实切片。接入具体格式时，按[插件构建说明](viewslide-provider/README.md)选择对应的 profile。
 
-[SDK 接入、支持矩阵与回退](docs/SDK验证与接入.md) · [首轮评审](openspec/changes/build-viewslide-sdk/review.md) · [Sqray 复审](openspec/changes/build-viewslide-sdk/review-v2.md)
+[SDK 接入、支持矩阵与回退](docs/SDK验证与接入.md) · [首轮评审](openspec/changes/build-viewslide-sdk/review.md) · [Sqray 复审](openspec/changes/build-viewslide-sdk/review-v2.md) · [调色试读](openspec/changes/build-viewslide-sdk/review-v3.md) · [OpenSlide 试读](openspec/changes/build-viewslide-sdk/review-v4.md)

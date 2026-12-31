@@ -45,3 +45,8 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(project, "Missing authorization", *options)
     reference.write_text("purpose=acceptance\nauthorized=true\ndeidentified=false\n")
     reject(project, "Missing deidentification", *options)
+    reference.write_text("purpose=acceptance\nauthorized=true\ndeidentified=true\n"
+                         "levels=2\ntileWidth=256\ntileHeight=256\n"
+                         + "level.0.tile=" + "a" * 64 + "\n")
+    reject(project, "Invalid sqray.checkColor", *options, "-Dsqray.checkColor=typo")
+    reject(project, "Missing or invalid color.0.tile.real", *options, "-Dsqray.checkColor=true")

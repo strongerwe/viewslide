@@ -8,6 +8,20 @@
   <modules>
     <module>example-consumer</module>
   </modules>
+  <profiles>
+    <profile>
+      <id>test-openslide</id>
+      <modules>
+        <module>example-openslide</module>
+      </modules>
+    </profile>
+    <profile>
+      <id>test-sqray</id>
+      <modules>
+        <module>example-sqray</module>
+      </modules>
+    </profile>
+  </profiles>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>25</maven.compiler.release>
@@ -28,6 +42,16 @@
       <dependency>
         <groupId>io.github.strongerwe</groupId>
         <artifactId>viewslide-testkit</artifactId>
+        <version>${viewslide.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.strongerwe</groupId>
+        <artifactId>viewslide-openslide</artifactId>
+        <version>${viewslide.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.strongerwe</groupId>
+        <artifactId>viewslide-sqray</artifactId>
         <version>${viewslide.version}</version>
       </dependency>
       <dependency>

@@ -22,10 +22,11 @@ import java.util.*;
  * @version 0.0.1
  * @since 2026/12/31
  */
-final class SqrayLibrary {
+final class SqrayLibrary implements SqrayAccess {
   static final String VERSION = "linux-aarch64-f70e14136ed873ce";
   private static final String SERVICE = "libsqrayslideservice.so";
   private final SymbolLookup symbols;
+  private final MethodHandle correct;
   private final MethodHandle open,
       close,
       type,
@@ -43,7 +44,7 @@ final class SqrayLibrary {
     return context.os().equals("Linux") && context.arch().equals("aarch64");
   }
 
-  static SqrayLibrary load(Path service) {
+  static SqrayLibrary load(Path service, boolean experimentalColor) {
     if (!compatible(RuntimeContext.current())) {
       throw unavailable();
     }
@@ -52,6 +53,9 @@ final class SqrayLibrary {
     }
     try {
       verifyFiles(service);
+      if (experimentalColor) {
+        verifyColorFile(service);
+      }
       // 依赖以 SONAME 加载，限制搜索路径，避免同名的系统库抢先被选中。
       String search = System.getenv("LD_LIBRARY_PATH");
       if (search == null
@@ -59,7 +63,8 @@ final class SqrayLibrary {
           || System.getenv("LD_PRELOAD") != null) {
         throw new SlideException(PROVIDER_UNAVAILABLE, "sqray-library-path", "sqray");
       }
-      return new SqrayLibrary(SymbolLookup.libraryLookup(service, Arena.ofAuto()));
+      return new SqrayLibrary(
+          SymbolLookup.libraryLookup(service, Arena.ofAuto()), experimentalColor);
     } catch (IOException | NoSuchAlgorithmException ex) {
       throw unavailable();
     }
@@ -81,16 +86,7 @@ final class SqrayLibrary {
       boolean verified = false;
       for (String line; (line = reader.readLine()) != null; ) {
         String filename = line.substring(66);
-        Path file = service.resolveSibling(filename);
-        if (!Files.isRegularFile(file) || !Files.isReadable(file)) {
-          throw new SlideException(PROVIDER_UNAVAILABLE, "sqray-missing-dependency", "sqray");
-        }
-        try (var input = new DigestInputStream(Files.newInputStream(file), digest)) {
-          input.transferTo(OutputStream.nullOutputStream());
-        }
-        if (!HexFormat.of().formatHex(digest.digest()).equals(line.substring(0, 64))) {
-          throw new SlideException(PROVIDER_UNAVAILABLE, "sqray-digest", "sqray");
-        }
+        verifyDigest(service.resolveSibling(filename), line.substring(0, 64), digest);
         if (filename.equals(SERVICE)) {
           verified = true;
         }
@@ -101,8 +97,33 @@ final class SqrayLibrary {
     }
   }
 
-  private SqrayLibrary(SymbolLookup symbols) {
+  static void verifyColorFile(Path service) throws IOException, NoSuchAlgorithmException {
+    verifyDigest(
+        service.resolveSibling("3d.bin"),
+        "da83ceb524ca332675d1ac1c423433c24142ffff0456567ee0ffdc4272d9aa29",
+        MessageDigest.getInstance("SHA-256"));
+  }
+
+  private static void verifyDigest(Path file, String expected, MessageDigest digest)
+      throws IOException {
+    if (!Files.isRegularFile(file) || !Files.isReadable(file)) {
+      throw new SlideException(PROVIDER_UNAVAILABLE, "sqray-missing-dependency", "sqray");
+    }
+    try (var input = new DigestInputStream(Files.newInputStream(file), digest)) {
+      input.transferTo(OutputStream.nullOutputStream());
+    }
+    if (!HexFormat.of().formatHex(digest.digest()).equals(expected)) {
+      throw new SlideException(PROVIDER_UNAVAILABLE, "sqray-digest", "sqray");
+    }
+  }
+
+  private SqrayLibrary(SymbolLookup symbols, boolean experimentalColor) {
     this.symbols = symbols;
+    // 只绑定此版本的三参 C 接口。bool 为一字节，ColorStyle 枚举为 32 位。
+    correct =
+        experimentalColor
+            ? bind("apply_color_correction", null, ADDRESS, JAVA_BOOLEAN, JAVA_INT)
+            : null;
     open = bind("open", ADDRESS, ADDRESS, ADDRESS);
     close = bind("close", null, ADDRESS);
     type = bind("get_type", JAVA_INT, ADDRESS);
@@ -156,7 +177,8 @@ final class SqrayLibrary {
     return new SlideException(code, stage, "sqray");
   }
 
-  MemorySegment open(Path path) {
+  @Override
+  public MemorySegment open(Path path) {
     try (var arena = Arena.ofConfined()) {
       var status = arena.allocate(JAVA_INT);
       status.set(JAVA_INT, 0, -1);
@@ -178,7 +200,8 @@ final class SqrayLibrary {
     }
   }
 
-  void close(MemorySegment handle) {
+  @Override
+  public void close(MemorySegment handle) {
     try {
       close.invokeExact(handle);
     } catch (Throwable failure) {
@@ -198,7 +221,8 @@ final class SqrayLibrary {
    */
   record Info(SlideMetadata metadata, int tileWidth, int tileHeight, OptionalDouble mppY) {}
 
-  Info inspect(MemorySegment handle) {
+  @Override
+  public Info inspect(MemorySegment handle) {
     try (var arena = Arena.ofConfined()) {
       if ((int) type.invokeExact(handle) != 0) {
         throw new SlideException(UNSUPPORTED_FEATURE, "sqray-brightfield", "sqray");
@@ -255,11 +279,27 @@ final class SqrayLibrary {
     }
   }
 
+  @Override
+  public void correct(MemorySegment handle, boolean enabled, int style) {
+    if (correct == null || (style != 1 && style != 2)) {
+      throw new SlideException(UNSUPPORTED_FEATURE, "sqray-color", "sqray");
+    }
+    try {
+      correct.invokeExact(handle, enabled, style);
+    } catch (Throwable failure) {
+      throw error(
+          failure,
+          enabled ? DECODE_FAILED : STATE_RESTORE_FAILED,
+          enabled ? "sqray-color-apply" : "sqray-color-restore");
+    }
+  }
+
   private static OptionalDouble optional(double value) {
     return value > 0 && Double.isFinite(value) ? OptionalDouble.of(value) : OptionalDouble.empty();
   }
 
-  void read(MemorySegment handle, MemorySegment dest, LevelWindow w, Info info) {
+  @Override
+  public void read(MemorySegment handle, MemorySegment dest, LevelWindow w, Info info) {
     int x = Math.toIntExact(w.x()), y = Math.toIntExact(w.y());
     boolean tile =
         w.width() == info.tileWidth()

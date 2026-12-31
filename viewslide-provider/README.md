@@ -8,10 +8,10 @@
 
 | 模块与提供者 ID | 可运行的检查 | 实片条件 |
 | --- | --- | --- |
-| [viewslide-openslide](viewslide-openslide/README.md) · `openslide` | `test-openslide` 使用实际 OpenSlide 库读取合成分块 TIFF | `verify-openslide` 需要授权脱敏 SVS、匹配的库和独立参考 |
-| [viewslide-sqray](viewslide-sqray/README.md) · `sqray` | `test-sqray` 仅跑合成检查，`trial-sqray` 使用只读试片和试读参考 | `verify-sqray` 需要匹配的 Linux ARM64 库、授权脱敏 SDPC 和独立参考 |
+| [viewslide-openslide](viewslide-openslide/README.md) · `openslide` | `test-openslide` 读取合成分块 TIFF，`trial-openslide` 只读试验 NDPI 或 SVS | `verify-openslide` 需要授权脱敏 SVS、匹配的库和独立参考 |
+| [viewslide-sqray](viewslide-sqray/README.md) · `sqray` | `test-sqray` 仅跑合成检查，`trial-sqray` 使用只读试片和试读参考，可加 `-Dsqray.checkColor=true` 对照两种实验风格 | `verify-sqray` 需要匹配的 Linux ARM64 库、授权脱敏 SDPC 和独立参考 |
 
-同一插件每次选择一个 profile。不同插件可以一起启用。请在仓库根目录执行命令，使用 JDK 25。
+OpenSlide 由父 POM 选择模块，子模块校验试读或验收参数和测试报告。NDPI 使用显式实验实例，默认提供者不接受 `hamamatsu`。同一插件每次选择一个 profile。不同插件可以一起启用。请在仓库根目录执行命令，使用 JDK 25。
 
 ```sh
 # 无需厂商库或切片

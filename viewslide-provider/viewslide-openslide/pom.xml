@@ -7,6 +7,9 @@
     <version>0.0.1-SNAPSHOT</version>
   </parent>
   <artifactId>viewslide-openslide</artifactId>
+  <properties>
+    <openslide.test>SyntheticTiffTest</openslide.test>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>io.github.strongerwe</groupId>
@@ -31,7 +34,11 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <argLine>--enable-native-access=ALL-UNNAMED</argLine>
-          <includes><include>**/${openslide.test}.java</include></includes>
+          <enablePropertiesElement>false</enablePropertiesElement>
+          <includes>
+            <include>**/OpenSlideReferenceTest.java</include>
+            <include>**/${openslide.test}.java</include>
+          </includes>
         </configuration>
       </plugin>
       <plugin>
@@ -43,8 +50,11 @@
             <goals><goal>run</goal></goals>
             <configuration>
               <target>
-                <available file="${project.build.directory}/surefire-reports/TEST-io.github.strongerwe.viewslide.openslide.${openslide.test}.xml" property="ran.plugin"/>
-                <fail unless="ran.plugin" message="Expected plugin integration report missing"/>
+                <exec executable="${java.home}/bin/java" failonerror="true">
+                  <arg value="${maven.multiModuleProjectDirectory}/scripts/CheckTests.java"/>
+                  <arg value="${project.build.directory}/surefire-reports"/>
+                  <arg value="io.github.strongerwe.viewslide.openslide.${openslide.test}"/>
+                </exec>
               </target>
             </configuration>
           </execution>
@@ -52,4 +62,68 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <id>trial-openslide</id>
+      <properties><openslide.test>OpenSlideTrialIT</openslide.test></properties>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>validate-openslide-trial</id>
+                <phase>validate</phase>
+                <goals><goal>run</goal></goals>
+                <configuration>
+                  <target>
+                    <fail message="OpenSlide trial requires OpenSlideTrialIT">
+                      <condition><not><equals arg1="${openslide.test}" arg2="OpenSlideTrialIT"/></not></condition>
+                    </fail>
+                    <available file="${openslide.library}" type="file" property="has.library"/>
+                    <fail unless="has.library" message="OpenSlide library missing (-Dopenslide.library)"/>
+                    <available file="${openslide.sample}" type="file" property="has.sample"/>
+                    <fail unless="has.sample" message="OpenSlide trial sample missing (-Dopenslide.sample)"/>
+                    <available file="${openslide.reference}" type="file" property="has.reference"/>
+                    <fail unless="has.reference" message="OpenSlide trial reference missing (-Dopenslide.reference)"/>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>verify-openslide</id>
+      <properties><openslide.test>ReferenceTest</openslide.test></properties>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>validate-openslide</id>
+                <phase>validate</phase>
+                <goals><goal>run</goal></goals>
+                <configuration>
+                  <target>
+                    <fail message="Real OpenSlide verification requires ReferenceTest">
+                      <condition><not><equals arg1="${openslide.test}" arg2="ReferenceTest"/></not></condition>
+                    </fail>
+                    <available file="${openslide.library}" type="file" property="has.library"/>
+                    <fail unless="has.library" message="OpenSlide library missing (-Dopenslide.library)"/>
+                    <available file="${openslide.sample}" type="file" property="has.sample"/>
+                    <fail unless="has.sample" message="Authorized OpenSlide sample missing (-Dopenslide.sample)"/>
+                    <available file="${openslide.reference}" type="file" property="has.reference"/>
+                    <fail unless="has.reference" message="Independent OpenSlide reference missing (-Dopenslide.reference)"/>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

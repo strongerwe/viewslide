@@ -48,7 +48,7 @@ class SqrayReferenceIT {
     return ref;
   }
 
-  private static String digest(byte[] bytes) throws NoSuchAlgorithmException {
+  static String digest(byte[] bytes) throws NoSuchAlgorithmException {
     return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
   }
 
@@ -76,6 +76,10 @@ class SqrayReferenceIT {
     var tile =
         viewer.readTile(
             session, DziLayout.png(256, 0), new TileAddress(z, col, row), RenderOptions.auto());
+    assertTrue(digest(pngRgb(tile, w, h)).equals(ref.getProperty(key)), key + " DZI mismatch");
+  }
+
+  static byte[] pngRgb(EncodedImage tile, int w, int h) throws IOException {
     var image = ImageIO.read(new ByteArrayInputStream(tile.bytes()));
     assertEquals(w, image.getWidth());
     assertEquals(h, image.getHeight());
@@ -89,7 +93,7 @@ class SqrayReferenceIT {
         bytes[offset++] = (byte) c;
       }
     }
-    assertTrue(digest(bytes).equals(ref.getProperty(key)), key + " DZI mismatch");
+    return bytes;
   }
 
   static void compare(Properties ref) throws Exception {
@@ -100,6 +104,11 @@ class SqrayReferenceIT {
         th = Integer.parseInt(ref.getProperty("tileHeight"));
     assertTrue(count >= 2 && count <= 64);
     assertTrue(tw >= 128 && th >= 128);
+    String color = System.getProperty("sqray.checkColor", "false");
+    assertTrue(color.equals("true") || color.equals("false"), "Invalid sqray.checkColor");
+    if (color.equals("true")) {
+      SqrayColorReference.validate(ref, count);
+    }
     var provider = new SqraySlideProvider();
     var status = provider.availability(RuntimeContext.current());
     assertTrue(status.available(), "Sqray unavailable: " + status.libraryVersion());
@@ -209,6 +218,9 @@ class SqrayReferenceIT {
       System.out.printf(
           "Sqray %s: %d levels, %d regions, %d lossless tiles, 1 JPEG, handles=0, bytes=0%n",
           ref.getProperty("purpose"), count, 4 * count, 2 * count);
+    }
+    if (color.equals("true")) {
+      SqrayColorReference.compare(ref, input, count, tw, th);
     }
   }
 }

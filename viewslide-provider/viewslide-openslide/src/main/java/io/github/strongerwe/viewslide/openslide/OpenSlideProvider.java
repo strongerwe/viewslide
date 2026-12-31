@@ -24,6 +24,21 @@ public final class OpenSlideProvider implements SlideProvider {
       new MetadataKey<>("openslide.vendor", String.class);
   private static final AtomicInteger ACTIVE = new AtomicInteger();
 
+  private final Set<String> vendors;
+
+  public OpenSlideProvider() {
+    this(Set.of("aperio", "generic-tiff"));
+  }
+
+  private OpenSlideProvider(Set<String> vendors) {
+    this.vendors = vendors;
+  }
+
+  /** 显式允许试读通过 TIFF 结构探测且被当前 OpenSlide 识别为 Hamamatsu 的输入。 */
+  public static OpenSlideProvider withExperimentalNdpi() {
+    return new OpenSlideProvider(Set.of("aperio", "generic-tiff", "hamamatsu"));
+  }
+
   static int active() {
     return ACTIVE.get();
   }
@@ -31,13 +46,7 @@ public final class OpenSlideProvider implements SlideProvider {
   @Override
   public ProviderDescriptor descriptor() {
     return new ProviderDescriptor(
-        "openslide",
-        "1",
-        1,
-        Set.of("aperio", "generic-tiff"),
-        Set.of(SlideSource.Layout.FILE),
-        Set.of("associated"),
-        0);
+        "openslide", "1", 1, vendors, Set.of(SlideSource.Layout.FILE), Set.of("associated"), 0);
   }
 
   @Override
@@ -70,7 +79,7 @@ public final class OpenSlideProvider implements SlideProvider {
   public SlideDecoder open(ResolvedSource source, OpenOptions options) {
     var file = source.entry().toFile();
     String vendor = OpenSlide.detectVendor(file);
-    if (vendor == null || !descriptor().formats().contains(vendor)) {
+    if (vendor == null || !vendors.contains(vendor)) {
       throw new SlideException(UNSUPPORTED_FORMAT, "vendor", "openslide");
     }
     try {

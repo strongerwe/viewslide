@@ -15,7 +15,7 @@
 python3 scripts/check-sqray.py
 ```
 
-首项生成 `viewslide-provider/viewslide-sqray/target/viewslide-sqray-0.0.1-SNAPSHOT.jar` 并跑合成测试。第二项在临时工程副本中用占位文件检查验收入口的八种拒绝路径。插件运行时只依赖同版 `viewslide-core`。要生成 DZI，请加同版 `viewslide-dzi` 和 JDK 的 `java.desktop`。测试工具不进入运行依赖。
+首项生成 `viewslide-provider/viewslide-sqray/target/viewslide-sqray-0.0.1-SNAPSHOT.jar` 并跑合成测试。第二项在临时工程副本中用占位文件检查验收入口的十种拒绝路径。插件运行时只依赖同版 `viewslide-core`。要生成 DZI，请加同版 `viewslide-dzi` 和 JDK 的 `java.desktop`。测试工具不进入运行依赖。
 
 ## 运行条件
 
@@ -46,7 +46,33 @@ try (var engine = SlideEngine.builder().build();
 - 元数据宽高扣除本层右、下补白。层比例取厂商相对缩小系数的倒数。标准 `mpp()` 保存 X 轴像素间距，扩展键 `MPP_Y`、`TILE_WIDTH`、`TILE_HEIGHT` 分别提供 Y 轴间距、原生块宽高。
 - ROI 用原图像素指定起点和覆盖范围。核心选层后，完整对齐的单块走 `read_tile_bgra`，传列、行和层号。其他窗口走 `read_region_bgra`，起点与尺寸使用本层像素。超出有符号 32 位范围时在分配和调用前报 `UNSUPPORTED_FEATURE`。DZI 由核心和 DZI 模块按展示网格采样与编码。
 - 每次读由插件分配 BGRA 缓冲，在局部 Arena 内复制为紧密 RGB8，透明度不为 255 时报 `DECODE_FAILED`。同一句柄串行访问，关闭时释放一次。没有调用返回厂商分配图像指针的函数。
-- 只开放默认明场平面与 `source-rgb`。关联图、荧光、多焦面、ICC 转换、软件 gamma 和厂商风格均未开放。尚未绑定历史声明有差异的校正函数或颜色表函数。撤回时关闭会话及引擎，移除插件、原生路径和专用启动参数，重启进程。
+- 只开放默认明场平面与 `source-rgb`。关联图、荧光、多焦面、ICC 转换和软件 gamma 均未开放。厂商风格仅限下方实验入口。撤回时关闭会话及引擎，移除插件、原生路径和专用启动参数，重启进程。
+
+## 明场句柄调色（实验）
+
+默认 `ServiceLoader` 和无参构造只开放原图。只有明确调用 `SqraySlideProvider.withExperimentalColor()` 的实例才加载三参开关并在打开时试读标记。使用该实例时关闭自动发现，避免重复注册同一个提供者 ID。需要其他插件时可一并显式注册。
+
+```java
+var provider = SqraySlideProvider.withExperimentalColor();
+try (var engine = SlideEngine.builder().services(null).register(provider).build();
+    var session = engine.open(SlideSource.file(path), OpenOptions.provider("sqray"))) {
+  var viewer = DziRenderer.defaults();
+  var layout = DziLayout.png(256, 0);
+  var desc = viewer.describe(session.metadata(), layout);
+  var address = new TileAddress(desc.maxLevel(), 0, 0);
+  var region = RegionRequest.rgb8(desc.grid(address));
+  var color = RenderOptions.auto().withStyle(SqraySlideProvider.REAL);
+  var tile = viewer.readTile(session, layout, address, color);
+  var display = viewer.renderRegion(session, region, color);
+  var raw = session.readRegion(region);
+}
+```
+
+- 在原有 14 个文件外，实验入口还固定同目录 `3d.bin` 的 SHA-256 为 `da83ceb524ca332675d1ac1c423433c24142ffff0456567ee0ffdc4272d9aa29`。这是试读环境的资源约束。缺失或不匹配时实验实例不可用，默认实例不要求此文件。
+- 用 `session.capabilities().render().rules()` 分别查询 `TILE` 与 `REGION`。本片通过探测后可用 `sqray.real`（Real 1）与 `sqray.gorgeous`（Gorgeous 2）。支持 `AUTO` 和 `NATIVE`。在当前层读 BGRA 前设置句柄，读取后关闭校正，再由核心采样和编码。摘要中只有 `NATIVE_STATE`。命中缓存时查看 `cacheHit()`，该次不再调用厂商开关。
+- 开关返回 void。打开实验会话时，在第 0 层中心取 8 × 8 像素，依次读原图、Real、复位、Gorgeous、复位。两次复位须与原图一致。尺寸不足或三组像素无法两两区分时，保留基础读取，拒绝风格。均匀背景可能使可用风格被保守禁用。这个探测只验证当前窗口的行为，不能证明整片颜色准确。
+- 同一会话串行处理。每次真正调色前、设置后、复位后复读该窗口。设置未生效报 `DECODE_FAILED`。复位失败报 `STATE_RESTORE_FAILED` 并隔离关闭句柄，若同时解码失败，复位错误附在主错上。失败结果不进缓存。
+- 当前颜色空间为 `source-rgb`。风格与公共 gamma、亮度、对比度的组合，强制软件风格和独立颜色表均报 `UNSUPPORTED_FEATURE`。没有 ICC 或原生压缩块直出承诺。示例与回退方法见 [example-sqray](../../example/example-sqray/README.md)。撤回调色时关闭实验引擎并用默认提供者重建。
 
 ## 本地试读与验收分开运行
 
@@ -64,7 +90,7 @@ export LD_LIBRARY_PATH="$SQ_LIB"
   -Dsqray.sample="$ACCEPTANCE_SDPC" -Dsqray.reference="$ACCEPTANCE_PROPERTIES"
 ```
 
-试读要求 `purpose=trial`。验收要求 `purpose=acceptance`、`authorized=true`、`deidentified=true` 和实际执行的 `SqrayReferenceIT` 报告。声明由样本管理方核实，程序无法证明授权、脱敏及标定来源。不得把试读文件改标为验收参考。该入口只检查 6.2 的基础读取，6.3 还需另做调色、恢复与并发验证。
+试读要求 `purpose=trial`。验收要求 `purpose=acceptance`、`authorized=true`、`deidentified=true` 和实际执行的 `SqrayReferenceIT` 报告。声明由样本管理方核实，程序无法证明授权、脱敏及标定来源。不得把试读文件改标为验收参考。默认只检查 6.2 的基础读取。6.3 需按下方说明启用调色验证。
 
 参考采用外部 Java Properties。预先登记 `levels`、`tileWidth`、`tileHeight`、`mppX`、`mppY`、`objective`。每层从 0 起以 `level.<i>.` 为前缀填写 `width`、`height`、`shift` 和下表六个摘要。当前对照程序选择两层及以上、各层缩放为 2 的整数次幂且能容纳下表全部窗口的样本。块宽高均至少为 128。其他金字塔及小尺寸样本须另定参考窗口。
 
@@ -80,3 +106,20 @@ export LD_LIBRARY_PATH="$SQ_LIB"
 | `corner` | z 层的 ((W − 1) / 256, (H − 1) / 256)，裁到有效边界 |
 
 逐行从左到右、从上到下取独立标定的 RGB8 字节，计算小写十六进制 SHA-256。PNG 解码后按同一规则比较。像素容差为 0，MPP 和物镜倍率绝对容差为 0.000001，JPEG 输出仅验证可解码和尺寸。禁止从被测插件回填预期值。
+
+## 调色验证
+
+仅在 `trial-sqray` 或 `verify-sqray` 的集成命令上追加 `-Dsqray.checkColor=true`。例如本地试读可以这样运行。
+
+```sh
+export LD_LIBRARY_PATH="$SQ_LIB"
+./mvnw -Ptrial-sqray clean verify -Dsqray.checkColor=true \
+  -Dsqray.library="$SQ_LIB/libsqrayslideservice.so" \
+  -Dsqray.sample="$TRIAL_SDPC" -Dsqray.reference="$TRIAL_PROPERTIES"
+```
+
+1. 在基础参考中为每层补充 `color.<i>.<area>.<style>`，其中 `area` 为上表的 `tile`、`cross`、`interior`，`style` 为 `real`、`gorgeous`，每层 6 个摘要。每种窗口至少有一层可区分原图及两种风格。缺项、无区分度或参数不合法时验证失败。
+2. 在被测 SDK 之外，使用完全相同的库和资源取得独立输出。打开两个明场句柄，在第一个上依次执行 `sqrayslide_apply_color_correction(handle, true, style)`、读窗、关闭同一风格、原图复读。在校正开启期间用第二个句柄对照原图。整块用 `read_tile_bgra`，跨块和展示瓦片对应的窗口用 `read_region_bgra`，坐标沿用上表。校验 BGRA 的 A 为 255，逐像素输出 R、G、B 后计算摘要。原图与独立的基础参考相符后，才使用两种风格的摘要。
+3. [SqrayColorReference](src/test/java/io/github/strongerwe/viewslide/sqray/SqrayColorReference.java) 逐层比较 `renderRegion` 的整块、跨块以及 `readTile` 的无损 PNG，RGB8 容差均为 0。逐次复读原图。另跑两个会话共 24 次并发请求及原图、两种风格的缓存复测。确认报告中包含 `Sqray trial color` 或 `Sqray acceptance color`，仅有基础输出不能证明调色通过。
+
+试读数据始终保留 `purpose=trial`。正式验收继续使用单独的授权脱敏样本、独立参考及 `verify-sqray`。详见[调色复审](../../openspec/changes/build-viewslide-sdk/review-v3.md)。

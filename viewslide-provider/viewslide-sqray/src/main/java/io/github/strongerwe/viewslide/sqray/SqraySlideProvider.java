@@ -23,7 +23,24 @@ public final class SqraySlideProvider implements SlideProvider {
       new MetadataKey<>("sqray.tile-width", Integer.class);
   public static final MetadataKey<Integer> TILE_HEIGHT =
       new MetadataKey<>("sqray.tile-height", Integer.class);
+  public static final String REAL = "sqray.real";
+  public static final String GORGEOUS = "sqray.gorgeous";
+
+  private final boolean experimentalColor;
   private volatile SqrayLibrary library;
+
+  public SqraySlideProvider() {
+    this(false);
+  }
+
+  private SqraySlideProvider(boolean experimentalColor) {
+    this.experimentalColor = experimentalColor;
+  }
+
+  /** 显式启用当前库版本的明场句柄风格试验，每次打开均核对标记窗口。 */
+  public static SqraySlideProvider withExperimentalColor() {
+    return new SqraySlideProvider(true);
+  }
 
   @Override
   public ProviderDescriptor descriptor() {
@@ -64,7 +81,7 @@ public final class SqraySlideProvider implements SlideProvider {
         return new Availability(false, "missing-library");
       }
       try {
-        library = SqrayLibrary.load(Path.of(configured));
+        library = SqrayLibrary.load(Path.of(configured), experimentalColor);
       } catch (SlideException ex) {
         return new Availability(false, ex.stage());
       } catch (RuntimeException | LinkageError ex) {
@@ -79,6 +96,6 @@ public final class SqraySlideProvider implements SlideProvider {
     if (library == null && !availability(RuntimeContext.current()).available()) {
       throw new SlideException(ErrorCode.PROVIDER_UNAVAILABLE, "load", "sqray");
     }
-    return new SqrayDecoder(library, source.entry());
+    return new SqrayDecoder(library, source.entry(), experimentalColor);
   }
 }

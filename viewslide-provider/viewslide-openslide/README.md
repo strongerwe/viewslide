@@ -2,7 +2,7 @@
 
 [插件父模块](../README.md) · [OpenSlideProvider](src/main/java/io/github/strongerwe/viewslide/openslide/OpenSlideProvider.java) · [支持矩阵](../../docs/SDK验证与接入.md)
 
-`io.github.strongerwe:viewslide-openslide` 使用 OpenSlide 读取本地文件，向 [viewslide-core](../../viewslide-core/README.md) 提供图像尺寸、金字塔层表、可用的 X 轴像素间距和物镜倍率、RGB8 区域及关联图。提供者 ID 为 `openslide`。当前只接受底层识别为 `aperio` 或 `generic-tiff` 的输入。已用合成分块 TIFF 验证绑定，真实 SVS 仍待正式验收。
+`io.github.strongerwe:viewslide-openslide` 使用 OpenSlide 读取本地文件，向 [viewslide-core](../../viewslide-core/README.md) 提供图像尺寸、金字塔层表、可用的 X 轴像素间距和物镜倍率、RGB8 区域及关联图。提供者 ID 为 `openslide`。默认只接受底层识别为 `aperio` 或 `generic-tiff` 的输入。另有显式启用的 Hamamatsu NDPI 本地试读入口。真实 SVS 仍待正式验收。
 
 ## 准备绑定并验证
 
@@ -33,14 +33,56 @@ try (var engine = SlideEngine.builder().build();
 
 切片缺少缩略图时返回空的 `Optional`。读取 ROI 时由核心选层，插件将本层像素起点换算回原图坐标，保留本层窗口宽高，并将透明部分合成到白色背景。生成展示瓦片需另加 [viewslide-dzi](../../viewslide-dzi/README.md)。
 
-## 授权实片
+## NDPI 本地试读
 
-先审核授权、脱敏及参考来源。预先登记每通道绝对差上限，首轮上限 4。参考值来自独立标定，不能由本插件被测结果回填。不要把原片、标签、私有路径或含身份信息的报告提交到仓库。
+默认实例继续接受 `aperio` 和 `generic-tiff`。试读 NDPI 时显式注册实验实例。该配置额外接受通过 TIFF / BigTIFF 文件头探测且 `OpenSlide.detectVendor` 返回 `hamamatsu` 的文件。厂商标识不保证具体格式、通道、焦平面或所有文件变体可用。扩展名不参与判定。仅打开来自可信来源、允许本地读取且在会话期间保持稳定的输入。
 
-```sh
-./mvnw -Pverify-openslide clean verify \
-  -Dopenslide.library="$LIBRARY" -Dopenslide.sample="$SVS" \
-  -Dopenslide.reference="$REFERENCE"
+```java
+try (var engine = SlideEngine.builder()
+        .services(null)
+        .register(OpenSlideProvider.withExperimentalNdpi())
+        .build();
+    var session = engine.open(SlideSource.file(path), OpenOptions.provider("openslide"))) {
+  var renderer = DziRenderer.defaults();
+  var layout = DziLayout.png(256, 0);
+  var desc = renderer.describe(session.metadata(), layout);
+  var address = new TileAddress(desc.maxLevel(), 0, 0);
+  var roi = session.readRegion(RegionRequest.rgb8(desc.grid(address)));
+  var tile = renderer.readTile(session, layout, address, RenderOptions.auto());
+}
 ```
 
-参考文件为 Java Properties，需填写 `authorized=true`、`tolerance`、`width`、`height`、`thumbnail` 及右下角像素 `edge.rgb`。另外分别用 `level0.` 和 `level1.` 前缀填写 `width`、`height`、`x`、`y`、`span`、`rgb`。坐标和正方形边长为原图像素，span 需选中对应层。颜色使用 6 位十六进制 RGB，表示按该窗口面积采样到一个像素的独立参考。实片入口需要 ReferenceTest 的实际报告，不能用合成冒烟替代。
+`services(null)` 可避免显式实例和默认服务发现注册相同 ID。其他所需插件可一并显式注册。回退时关闭实验引擎并恢复默认服务发现。完整命令行示例见 [example-openslide](../../example/example-openslide/README.md)。
+
+## 试读与验收
+
+先按上方说明安装绑定，再在根目录执行 `./mvnw clean install`，确保核心与 DZI 已安装。以下命令从插件父 POM 启动，仅选一项执行。将输入与参考文件保存在受控环境，路径使用绝对路径。试读和验收使用不同的样本、参考和测试类，不将原片、标识、标签、参考值或原始报告提交到仓库。
+
+```sh
+# 本地试读，只生成 OpenSlideTrialIT 对照结果
+./mvnw -f viewslide-provider/pom.xml -Ptrial-openslide clean verify \
+  -Dopenslide.library="$LIBRARY" -Dopenslide.sample="$TRIAL_SLIDE" \
+  -Dopenslide.reference="$TRIAL_REFERENCE"
+
+# 仅对已授权脱敏且独立标定的 Aperio SVS 运行
+./mvnw -f viewslide-provider/pom.xml -Pverify-openslide clean verify \
+  -Dopenslide.library="$LIBRARY" -Dopenslide.sample="$SVS" \
+  -Dopenslide.reference="$ACCEPTANCE_REFERENCE"
+```
+
+参考文件采用 Java Properties。提供者须先核实样本用途、授权、脱敏和参考来源，程序只检查声明及实测结果。
+
+| 字段 | 要求 |
+| --- | --- |
+| 试读用途 | `purpose=trial`，`vendor=hamamatsu` 或 `vendor=aperio`。试读不会成为正式验收证据 |
+| 验收用途 | `purpose=acceptance`、`authorized=true`、`deidentified=true`。仅接受 Aperio，`vendor` 省略时为 `aperio`。旧清单使用前须重新核实用途和脱敏声明 |
+| `width`、`height` | 原图正整数尺寸，与第 0 层一致 |
+| `level0.` 和 `level1.` 两组 | 均需 `width`、`height`、`x`、`y`、`span`、`rgb`。尺寸使用本层像素。起点和正方形边长使用原图像素，窗口须在图内。缩至 1 × 1 时 `span` 应使 SDK 选到对应层。RGB 为独立参考的面积采样结果 |
+| `edge.rgb`、`thumbnail` | 最高 DZI 层右下角像素，以及是否有缩略图。后者只能为 `true` 或 `false` |
+| `tolerance` | 预先登记每通道绝对差上限，取 0 至 4 的整数。所有 RGB 值为六位十六进制，不带前缀。禁止从被测插件回填 |
+
+[共享检查](src/test/java/io/github/strongerwe/viewslide/openslide/OpenSlideReference.java) 在读取前检验参考字段，随后核对实际厂商、两层尺寸与位置、边缘 PNG、缩略图是否存在以及关闭计数。两种入口都要求指定集成类的测试真实执行，普通单测或旧报告不能替代。
+
+[试读检查](src/test/java/io/github/strongerwe/viewslide/openslide/OpenSlideTrialIT.java) 还会逐层核对原生尺寸和倍率。仅对倍率为 2 的整数次幂且尺寸与 DZI 精确对齐的层，选取中心所在瓦片与右下角瓦片，同一地址只计一次。把原图 ROI、PNG 解码结果分别与直接调用 OpenSlide Java 的结果逐像素对照，固定容差为 0，并报告实际覆盖层数。该项验证同库一致性。未对齐层不计入逐像素结论，SVS 验收仍需独立标定。
+
+工程拒绝路径可用 `python3 scripts/check-openslide.py` 复测。脚本在临时工程中使用占位文件，不需要实片。仍需已安装的 Java 绑定及前述 SDK 依赖。实测记录和限制见[OpenSlide 复审](../../openspec/changes/build-viewslide-sdk/review-v4.md)。

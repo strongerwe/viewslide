@@ -7,6 +7,8 @@
 | 示例 | 验证内容 | 运行条件 |
 | --- | --- | --- |
 | [example-consumer](example-consumer/README.md) | 打开合成切片、读取 ROI、生成 DZI、读取 JPEG 瓦片、应用 gamma 并关闭会话 | JDK 25，无需厂商库或实片 |
+| [example-openslide](example-openslide/README.md) | 同网格比较 ROI 和 PNG，验证关闭后结果 | `-Ptest-openslide`，需要已安装的 Java 绑定和原生库，测试只用合成 TIFF |
+| [example-sqray](example-sqray/README.md) | 分别读取原图、厂商风格 PNG 和展示区域，核对复位 | `-Ptest-sqray`，测试不依赖实片。运行示例需要 Linux ARM64、匹配库和明场 SDPC |
 
 ## 运行示例
 
@@ -23,7 +25,21 @@
 ./mvnw -f example/pom.xml -pl example-consumer clean verify
 ```
 
-修改 SDK 后重新执行安装。需要排除旧构件影响时，可按[独立消费步骤](../docs/SDK验证与接入.md#独立消费)使用新的本地仓库。
+要包含 Sqray 示例，在两次构建中都启用同一 profile。
+
+```sh
+./mvnw -Ptest-sqray clean install
+./mvnw -f example/pom.xml -Ptest-sqray clean verify
+```
+
+要包含 OpenSlide 示例，先按[插件说明](../viewslide-provider/viewslide-openslide/README.md)安装 Java 绑定，并将 `LIBRARY` 指向匹配的动态库。
+
+```sh
+./mvnw -Ptest-openslide -Dopenslide.library="$LIBRARY" clean install
+./mvnw -f example/pom.xml -Ptest-openslide -Dopenslide.library="$LIBRARY" clean verify
+```
+
+可在两步中使用 `-Ptest-openslide,test-sqray` 同时运行两个插件的示例。修改 SDK 后重新执行安装。需要排除旧构件影响时，可按[独立消费步骤](../docs/SDK验证与接入.md#独立消费)使用新的本地仓库。
 
 ## 新增示例
 
