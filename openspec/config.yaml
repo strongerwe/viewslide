@@ -1,4 +1,5 @@
 schema: viewslide-java
+skillsScope: project
 
 context: |
   viewslide 是基于 Java 25 的病理数字切片阅片 SDK。交付物使用中文，保留 OpenSpec 结构关键字和代码标识符。
