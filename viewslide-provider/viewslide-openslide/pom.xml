@@ -35,6 +35,11 @@
         <configuration>
           <argLine>--enable-native-access=ALL-UNNAMED</argLine>
           <enablePropertiesElement>false</enablePropertiesElement>
+          <environmentVariables>
+            <VIEWSLIDE_OS_LIBRARY>${openslide.library}</VIEWSLIDE_OS_LIBRARY>
+            <VIEWSLIDE_OS_SAMPLE>${openslide.sample}</VIEWSLIDE_OS_SAMPLE>
+            <VIEWSLIDE_OS_REFERENCE>${openslide.reference}</VIEWSLIDE_OS_REFERENCE>
+          </environmentVariables>
           <includes>
             <include>**/OpenSlideReferenceTest.java</include>
             <include>**/${openslide.test}.java</include>

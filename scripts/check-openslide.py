@@ -16,6 +16,12 @@ def reject(profile, expected, *args, phase="verify"):
     if run.returncode == 0 or expected not in run.stdout:
         print(run.stdout, end="")
         sys.exit(f"Expected failure containing {expected}")
+    # Surefire 失败时可能重新输出系统属性。检查整个反应堆，包括先执行的基础模块。
+    for report in project.glob("**/target/surefire-reports/*"):
+        if report.is_file():
+            data = report.read_bytes()
+            if any(path.name.encode() in data for path in (library, sample, reference)):
+                sys.exit(f"OpenSlide input leaked into {report.relative_to(project)}")
     print(f"Rejected {profile}: {expected}", flush=True)
 
 
@@ -28,7 +34,8 @@ with tempfile.TemporaryDirectory() as tmp:
                         ignore=shutil.ignore_patterns("target", "__pycache__"))
     for path in ("pom.xml", "mvnw"):
         shutil.copy2(ROOT / path, project / path)
-    library, sample, reference = [base / name for name in ("placeholder", "empty", "ref.properties")]
+    library, sample, reference = [base / name for name in (
+        "private-test-library.so", "private-test-slide.svs", "private-test-reference.properties")]
     library.touch()
     sample.touch()
     reference.write_text("purpose=trial\nauthorized=true\ndeidentified=true\n")
@@ -55,3 +62,5 @@ with tempfile.TemporaryDirectory() as tmp:
     reject(formal, "Missing deidentification", *options)
     reference.write_text("purpose=acceptance\nauthorized=true\ndeidentified=true\nvendor=hamamatsu\n")
     reject(formal, "Expected Aperio SVS", *options)
+    reference.write_text("purpose=trial\npurpose=acceptance\nauthorized=true\ndeidentified=true\n")
+    reject(formal, "Duplicate reference key", *options)

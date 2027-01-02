@@ -8,14 +8,15 @@
 
 ## 选择构建入口
 
-在仓库根目录运行下列命令。默认聚合不包含此插件，以下两项不需要原生库或切片。
+在仓库根目录运行下列命令。默认聚合不包含此插件，以下步骤不需要原生库或切片。拒绝脚本含单模块构建，需先在同一个 Maven 本地仓库安装核心、DZI 和测试工具。
 
 ```sh
 ./mvnw -Ptest-sqray clean verify
+./mvnw clean install
 python3 scripts/check-sqray.py
 ```
 
-首项生成 `viewslide-provider/viewslide-sqray/target/viewslide-sqray-0.0.1-SNAPSHOT.jar` 并跑合成测试。第二项在临时工程副本中用占位文件检查验收入口的十种拒绝路径。插件运行时只依赖同版 `viewslide-core`。要生成 DZI，请加同版 `viewslide-dzi` 和 JDK 的 `java.desktop`。测试工具不进入运行依赖。
+首项生成 `viewslide-provider/viewslide-sqray/target/viewslide-sqray-0.0.1-SNAPSHOT.jar` 并跑合成测试。最后的脚本在临时工程副本中用占位文件检查试读和验收的拒绝路径，覆盖单模块构建、混用入口、跳过集成测试、缺少输入及错误参考，并扫描各模块的 Surefire 报告。插件运行时只依赖同版 `viewslide-core`。要生成 DZI，请加同版 `viewslide-dzi` 和 JDK 的 `java.desktop`。测试工具不进入运行依赖。
 
 ## 运行条件
 
@@ -76,6 +77,8 @@ try (var engine = SlideEngine.builder().services(null).register(provider).build(
 
 ## 本地试读与验收分开运行
 
+从 [SDPC 标定模板](../../docs/acceptance/sdpc.properties.example)准备正式清单。按[验收手册](../../docs/acceptance/README.md)使用 JDK 25 独立预检。核对调色时加 `--color`。集成测试在调用原生库前复用相同规则，按 `-Dsqray.checkColor=true` 启用调色检查。
+
 `SQ_LIB` 为绝对目录。样本、参考文件和原始报告留在受控环境，不提交路径、标识、标签、像素或样本摘要。集成测试先核对参考用途。只读试片只能用第一条 Maven 命令。
 
 ```sh
@@ -90,9 +93,11 @@ export LD_LIBRARY_PATH="$SQ_LIB"
   -Dsqray.sample="$ACCEPTANCE_SDPC" -Dsqray.reference="$ACCEPTANCE_PROPERTIES"
 ```
 
-试读要求 `purpose=trial`。验收要求 `purpose=acceptance`、`authorized=true`、`deidentified=true` 和实际执行的 `SqrayReferenceIT` 报告。声明由样本管理方核实，程序无法证明授权、脱敏及标定来源。不得把试读文件改标为验收参考。默认只检查 6.2 的基础读取。6.3 需按下方说明启用调色验证。
+试读要求 `purpose=trial` 和实际执行的 `SqrayTrialIT` 报告。验收要求 `purpose=acceptance`、`authorized=true`、`deidentified=true` 和实际执行的 `SqrayReferenceIT` 报告。两个入口互斥，单独构建插件也会检查测试类和输入文件。声明由样本管理方核实，程序无法证明授权、脱敏及标定来源。不得把试读文件改标为验收参考。默认只检查 6.2 的基础读取。6.3 需按下方说明启用调色验证。
 
-参考采用外部 Java Properties。预先登记 `levels`、`tileWidth`、`tileHeight`、`mppX`、`mppY`、`objective`。每层从 0 起以 `level.<i>.` 为前缀填写 `width`、`height`、`shift` 和下表六个摘要。当前对照程序选择两层及以上、各层缩放为 2 的整数次幂且能容纳下表全部窗口的样本。块宽高均至少为 128。其他金字塔及小尺寸样本须另定参考窗口。
+两个实片入口均关闭 Maven 用户属性向所有测试 JVM 的自动转发。请沿用上述命令，路径由插件传入本模块测试进程的环境。应用启动时仍用 `-Dsqray.library`。命令行、调试日志和本机进程环境仍可能包含路径，请在受控环境运行，不要上传原始构建目录。
+
+参考采用外部 Java Properties。预先登记 `levels`、`tileWidth`、`tileHeight`、`mppX`、`mppY`、`objective`。每层从 0 起以 `level.<i>.` 为前缀填写 `width`、`height`、`shift` 和下表六个摘要。当前对照程序选择两层及以上、各层缩放为 2 的整数次幂且能容纳下表全部窗口的样本。首层 shift 为 0，之后严格递增。各层有效宽高乘步长应与原图宽高一致，确保右下窗口与 DZI 边界对齐。块宽高均至少为 128。其他金字塔及小尺寸样本须另定参考窗口。
 
 令 `W,H` 为本层有效尺寸，`A,B` 为原生块宽高，`step = 2^shift`，`z = maxLevel - shift`。ROI 表内起点和尺寸为本层像素，换算为原图时都乘以 step。DZI 使用 PNG、边长 256、重叠 0，列行取整数商。
 
@@ -106,6 +111,8 @@ export LD_LIBRARY_PATH="$SQ_LIB"
 | `corner` | z 层的 ((W − 1) / 256, (H − 1) / 256)，裁到有效边界 |
 
 逐行从左到右、从上到下取独立标定的 RGB8 字节，计算小写十六进制 SHA-256。PNG 解码后按同一规则比较。像素容差为 0，MPP 和物镜倍率绝对容差为 0.000001，JPEG 输出仅验证可解码和尺寸。禁止从被测插件回填预期值。
+
+每层还从已通过摘要核对的 `cross` 左上角取 255 × 255，按面积缩至 170 × 170，用半像素网格独立计算期望值。无需新增参考字段。该检查覆盖 1.5 倍的缩小请求。非整数原生层另用 2.5 倍合成数据验证，详见 [SDPC 复审](../../openspec/changes/build-viewslide-sdk/review-v6.md)。
 
 ## 调色验证
 

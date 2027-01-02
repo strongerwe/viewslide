@@ -16,7 +16,7 @@ echo "f6e955054bbdf8ad884a0905321da20e2392c3598c235034dbefff967e3579e0  $BINDING
 ./mvnw -Ptest-openslide -Dopenslide.library="$LIBRARY" clean verify
 ```
 
-最后一步由 JDK 生成小端分块 TIFF，调用实际 OpenSlide 库。验证进程单独启用 FFM 原生访问。应用需在自己的受控环境加载可信库，使用服务发现注册提供者。测试库为 macOS arm64 的 OpenSlide 4.0.0。保留未知源色彩语义，不声明原生调色支持。
+最后一步由 JDK 生成普通和带线性 RGB 配置的两份小端分块 TIFF，调用实际 OpenSlide 库。验证进程单独启用 FFM 原生访问。应用需在自己的受控环境加载可信库，使用服务发现注册提供者。测试库为 macOS arm64 的 OpenSlide 4.0.0。
 
 ## 读取元数据与缩略图
 
@@ -32,6 +32,8 @@ try (var engine = SlideEngine.builder().build();
 ```
 
 切片缺少缩略图时返回空的 `Optional`。读取 ROI 时由核心选层，插件将本层像素起点换算回原图坐标，保留本层窗口宽高，并将透明部分合成到白色背景。生成展示瓦片需另加 [viewslide-dzi](../../viewslide-dzi/README.md)。
+
+区域和关联图返回 `source-rgb`。绑定提供预乘 ARGB，插件读取原始通道后补白。带 ICC 的输入若经 `BufferedImage.getRGB()` 取色，可能被隐式转换为 sRGB。需要保留源值的调用方应使用 SDK 返回的 `PixelBuffer`。本插件没有启用 ICC 展示转换或厂商调色。
 
 ## NDPI 本地试读
 
@@ -56,6 +58,8 @@ try (var engine = SlideEngine.builder()
 
 ## 试读与验收
 
+从[SVS 标定模板](../../docs/acceptance/svs.properties.example)准备正式清单。按[验收手册](../../docs/acceptance/README.md)运行独立预检，仅需 JDK 25。集成测试在加载原生库前会复用同一套检查。参考文件中重复的键会被拒绝。
+
 先按上方说明安装绑定，再在根目录执行 `./mvnw clean install`，确保核心与 DZI 已安装。以下命令从插件父 POM 启动，仅选一项执行。将输入与参考文件保存在受控环境，路径使用绝对路径。试读和验收使用不同的样本、参考和测试类，不将原片、标识、标签、参考值或原始报告提交到仓库。
 
 ```sh
@@ -72,6 +76,8 @@ try (var engine = SlideEngine.builder()
 
 参考文件采用 Java Properties。提供者须先核实样本用途、授权、脱敏和参考来源，程序只检查声明及实测结果。
 
+试读与验收仍使用上方 Maven 参数。两个 profile 关闭 Surefire 对命令行属性的自动转发，插件通过测试进程的环境变量接收三个路径，以免样本名进入失败报告。命令行和构建目录仍需在受控环境中使用，避免公开调试日志。
+
 | 字段 | 要求 |
 | --- | --- |
 | 试读用途 | `purpose=trial`，`vendor=hamamatsu` 或 `vendor=aperio`。试读不会成为正式验收证据 |
@@ -83,6 +89,8 @@ try (var engine = SlideEngine.builder()
 
 [共享检查](src/test/java/io/github/strongerwe/viewslide/openslide/OpenSlideReference.java) 在读取前检验参考字段，随后核对实际厂商、两层尺寸与位置、边缘 PNG、缩略图是否存在以及关闭计数。两种入口都要求指定集成类的测试真实执行，普通单测或旧报告不能替代。
 
-[试读检查](src/test/java/io/github/strongerwe/viewslide/openslide/OpenSlideTrialIT.java) 还会逐层核对原生尺寸和倍率。仅对倍率为 2 的整数次幂且尺寸与 DZI 精确对齐的层，选取中心所在瓦片与右下角瓦片，同一地址只计一次。把原图 ROI、PNG 解码结果分别与直接调用 OpenSlide Java 的结果逐像素对照，固定容差为 0，并报告实际覆盖层数。该项验证同库一致性。未对齐层不计入逐像素结论，SVS 验收仍需独立标定。
+[试读检查](src/test/java/io/github/strongerwe/viewslide/openslide/OpenSlideTrialIT.java) 逐层核对原生尺寸和倍率、枚举关联图并对照缩略图，检查非法瓦片与越界 ROI。仅对倍率为 2 的整数次幂且尺寸与 DZI 精确对齐的层，选取中心所在瓦片和右下角瓦片，同一地址只计一次。原图 ROI、PNG 解码结果分别与 OpenSlide Java 直接取得的预乘 ARGB 补白结果逐像素对照，固定容差为 0。
+
+见 [SVS 试读记录](../../openspec/changes/build-viewslide-sdk/review-v5.md)。该次另行核对了两个非整数下采样层，常规试读命令只统计严格对齐的层。试读只能检查同库一致性，正式验收仍需授权脱敏样本和独立标定。
 
 工程拒绝路径可用 `python3 scripts/check-openslide.py` 复测。脚本在临时工程中使用占位文件，不需要实片。仍需已安装的 Java 绑定及前述 SDK 依赖。实测记录和限制见[OpenSlide 复审](../../openspec/changes/build-viewslide-sdk/review-v4.md)。

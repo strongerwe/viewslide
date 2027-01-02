@@ -7,8 +7,8 @@
 | JDK 25.0.2，macOS arm64，纯 Java | GRID 合成金字塔、帧模拟、RGB8、DZI PNG/JPEG、展示调色与缓存 | 可用于接口预览和插件开发 |
 | 同一环境，OpenSlide Java 0.13.0 与 OpenSlide 4.0.0 | JDK 生成的 513 × 257 小端分块 TIFF，单层，内部与边缘标记 | 绑定冒烟通过。相同生成方式的大端样例未被识别 |
 | 同版 OpenSlide 与 Hamamatsu NDPI（实验） | 单份本地试读，8 层、16 个 ROI、16 张 PNG。每条路径与同库直接读取的 623,738 个像素一致 | 仅显式注册 `OpenSlideProvider.withExperimentalNdpi()`。未独立标定，未正式验收 |
-| OpenSlide 与真实 Aperio SVS | 无已确认授权的脱敏样本和独立位置参考 | 未验证 |
-| Sqray `linux-aarch64-f70e14136ed873ce`，Ubuntu 20.04 ARM64 容器，JDK 25.0.2 | 一份明场 SDPC 仅供本地只读试验。7 层、28 个 ROI、14 张 PNG DZI 与独立 JPEG 解码所得 RGB 摘要一致，另检查 1 张 JPEG 输出尺寸 | **未正式验收**。待授权脱敏样本及独立标定。未开放关联图、荧光或多焦面 |
+| 同版 OpenSlide 与 Aperio SVS | [单份本地试读](../openspec/changes/build-viewslide-sdk/review-v5.md)，3 层共 6 个 ROI 和 6 张 PNG，每条路径 222,660 个像素一致。缩略图另核对 499,968 个像素 | 原生 0 层直接对照，另两层按面积采样对照。带 ICC 时保留源通道。**未正式验收**，仍缺授权脱敏确认及独立标定 |
+| Sqray `linux-aarch64-f70e14136ed873ce`，Ubuntu 20.04 ARM64 容器，JDK 25.0.2 | [单份明场 SDPC 只读试验](../openspec/changes/build-viewslide-sdk/review-v6.md)。7 层、28 个 ROI、14 张 PNG DZI 与独立 JPEG 解码所得 RGB 摘要一致，另检查 1 张 JPEG 输出尺寸。跨块区域缩小 1.5 倍后，202,300 个像素与面积计算一致 | **未正式验收**。非整数原生层仅有合成验证。待授权脱敏样本及独立标定。未开放关联图、荧光或多焦面 |
 | 同版 Sqray 明场句柄校正（实验） | 同一份本地试读。Real、Gorgeous 共 42 个 RGB8 对照和 42 次原图复读一致，另有 24 次双会话并发和 3 次缓存命中 | **未正式验收**。仅显式注册 `SqraySlideProvider.withExperimentalColor()` 后按本片探测，默认关闭 |
 | Sqray 独立颜色表 | 仅以合成 BGRA 调用独立原厂程序。未证明与片内参数、公共 gamma 等价 | SDK 不声明此能力 |
 | 其他系统、CPU、厂商、通道和焦平面 | 未实测 | 不声明支持 |
@@ -68,6 +68,7 @@ repo=$(mktemp -d)
 
 ## 分发边界与重测
 
+- 按[验收手册](acceptance/README.md)准备 SVS、SDPC 标定清单，先用 JDK 25 独立预检，再在匹配的平台执行实片验证。用[报告模板](acceptance/report.md)分别记录基础读取和实验调色的证据及未覆盖项。
 - `./mvnw clean verify` 后执行 `python3 scripts/check-artifacts.py`。只检查三个默认构件的目录、嵌入 POM、构件字节与编译输出。脚本会在内存副本里加入模拟受限文件并要求拒绝。检查不替代依赖授权审计。
 - 候选清单只含本仓库的核心、DZI、测试工具和对应 POM，遵循仓库 [LICENSE](../LICENSE)。SDK 运行时只依赖 JDK 与本项目核心。JUnit 和 Maven 插件用于构建验证。Wrapper 脚本保留上游许可头。外部绑定、动态库、样例切片和第三方参考图不随候选包提供。
 - `./mvnw -Pbenchmark verify` 生成 `viewslide-benchmark/target/benchmark.csv`。单并发、64 个固定 PNG 瓦片，检查冷暖结果逐字节相等。各堆内存池峰值之和用于观察，不能视为进程总内存或同一时刻的峰值。

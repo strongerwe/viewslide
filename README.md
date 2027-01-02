@@ -34,4 +34,6 @@ viewslide 是基于 Java 25 的数字病理切片解析 SDK 预览版。默认�
 
 第一次接入可从[示例工程](example/README.md)开始，无需真实切片。接入具体格式时，按[插件构建说明](viewslide-provider/README.md)选择对应的 profile。
 
+[SVS 与 SDPC 验收手册](docs/acceptance/README.md)提供独立标定清单、预检命令和报告模板。可用 `python3 scripts/check-references.py` 离线核对模板和合成数据，无需原生库或切片。
+
 [SDK 接入、支持矩阵与回退](docs/SDK验证与接入.md) · [首轮评审](openspec/changes/build-viewslide-sdk/review.md) · [Sqray 复审](openspec/changes/build-viewslide-sdk/review-v2.md) · [调色试读](openspec/changes/build-viewslide-sdk/review-v3.md) · [OpenSlide 试读](openspec/changes/build-viewslide-sdk/review-v4.md)

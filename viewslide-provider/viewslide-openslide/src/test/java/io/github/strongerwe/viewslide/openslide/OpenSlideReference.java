@@ -2,6 +2,7 @@ package io.github.strongerwe.viewslide.openslide;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import acceptance.CheckReference;
 import io.github.strongerwe.viewslide.api.*;
 import io.github.strongerwe.viewslide.dzi.*;
 import java.io.ByteArrayInputStream;
@@ -20,59 +21,21 @@ import javax.imageio.ImageIO;
  * @since 2027/01/01
  */
 final class OpenSlideReference {
-  private final Properties ref = new Properties();
+  private final Properties ref;
+
+  private OpenSlideReference(Properties ref) {
+    this.ref = ref;
+  }
 
   static void run(boolean trial) throws Exception {
-    var test = new OpenSlideReference();
-    try (var data = Files.newInputStream(Path.of(System.getProperty("openslide.reference")))) {
-      test.ref.load(data);
-    }
-    validate(test.ref, trial);
-    test.compareSlide(trial);
-  }
-
-  static void validate(Properties ref, boolean trial) {
-    String purpose = trial ? "trial" : "acceptance";
-    assertTrue(purpose.equals(ref.getProperty("purpose")), "Expected purpose=" + purpose);
-    if (trial) {
-      String vendor = ref.getProperty("vendor", "");
-      assertTrue(vendor.equals("aperio") || vendor.equals("hamamatsu"), "Expected trial vendor");
-    } else {
-      assertTrue("true".equals(ref.getProperty("authorized")), "Missing authorization");
-      assertTrue("true".equals(ref.getProperty("deidentified")), "Missing deidentification");
-      assertTrue("aperio".equals(ref.getProperty("vendor", "aperio")), "Expected Aperio SVS");
-    }
-    assertTrue(ref.getProperty("tolerance", "").matches("[0-4]"), "Invalid tolerance");
-    assertTrue(ref.getProperty("thumbnail", "").matches("true|false"), "Invalid thumbnail");
-    requireRgb(ref, "edge.rgb");
-    long width = number(ref, "width", 1), height = number(ref, "height", 1);
-    for (int i = 0; i < 2; i++) {
-      String prefix = "level" + i + ".";
-      long w = number(ref, prefix + "width", 1), h = number(ref, prefix + "height", 1);
-      if (i == 0) {
-        assertTrue(w == width && h == height, "Invalid base level");
-      } else {
-        assertTrue(w <= width && h <= height, "Invalid pyramid");
-      }
-      long x = number(ref, prefix + "x", 0), y = number(ref, prefix + "y", 0);
-      long span = number(ref, prefix + "span", 1);
-      assertTrue(x <= width - span && y <= height - span, "Invalid " + prefix + "window");
-      requireRgb(ref, prefix + "rgb");
-    }
-  }
-
-  private static long number(Properties ref, String key, long min) {
+    var ref = CheckReference.read(System.getenv("VIEWSLIDE_OS_REFERENCE"));
+    CheckReference.validateOpenSlide(ref, trial);
     try {
-      long value = Long.parseLong(ref.getProperty(key, ""));
-      assertTrue(value >= min, "Invalid " + key);
-      return value;
-    } catch (NumberFormatException invalid) {
-      return fail("Invalid " + key);
+      System.load(System.getenv("VIEWSLIDE_OS_LIBRARY"));
+      new OpenSlideReference(ref).compareSlide(trial);
+    } catch (LinkageError | java.io.IOException failure) {
+      fail("Cannot load OpenSlide or read input: " + failure.getClass().getSimpleName());
     }
-  }
-
-  private static void requireRgb(Properties ref, String key) {
-    assertTrue(ref.getProperty(key, "").matches("[0-9a-fA-F]{6}"), "Invalid " + key);
   }
 
   private long value(String key) {
@@ -88,7 +51,8 @@ final class OpenSlideReference {
   }
 
   private void compareSlide(boolean trial) throws Exception {
-    var source = SlideSource.file(Path.of(System.getProperty("openslide.sample")));
+    var sample = Path.of(System.getenv("VIEWSLIDE_OS_SAMPLE"));
+    var source = SlideSource.file(sample);
     var builder = SlideEngine.builder();
     boolean ndpi = trial && "hamamatsu".equals(ref.getProperty("vendor"));
     if (ndpi) {
@@ -104,9 +68,15 @@ final class OpenSlideReference {
       builder.services(null).register(OpenSlideProvider.withExperimentalNdpi());
     }
     try (var engine = builder.build()) {
-      try (var session = engine.open(source, OpenOptions.provider("openslide"))) {
+      var options = OpenOptions.provider("openslide");
+      var inspected = engine.inspect(source, options);
+      assertEquals(0, engine.activeSessions());
+      assertEquals(0, OpenSlideProvider.active());
+      var session = engine.open(source, options);
+      try (session) {
         assertEquals(1, OpenSlideProvider.active());
         var info = session.metadata();
+        assertTrue(inspected.equals(info), "Metadata changed after inspection");
         assertEquals(
             ref.getProperty("vendor", "aperio"),
             session.metadataExtension(OpenSlideProvider.VENDOR).orElseThrow());
@@ -144,13 +114,15 @@ final class OpenSlideReference {
         assertEquals(1 + (info.height() - 1) % 256, tile.height());
         var image = ImageIO.read(new ByteArrayInputStream(tile.bytes()));
         compare(image.getRGB(tile.width() - 1, tile.height() - 1), "edge.rgb");
-        assertEquals(
-            Boolean.valueOf(ref.getProperty("thumbnail")),
-            session.readAssociated(AssociatedImageId.THUMBNAIL).isPresent());
+        var thumbnail = session.readAssociated(AssociatedImageId.THUMBNAIL);
+        assertEquals(Boolean.valueOf(ref.getProperty("thumbnail")), thumbnail.isPresent());
         if (trial) {
-          OpenSlideTrialIT.compareNative(session, viewer, layout);
+          OpenSlideTrialIT.compareNative(session, viewer, layout, sample, thumbnail);
         }
       }
+      session.close();
+      assertEquals(
+          ErrorCode.SESSION_CLOSED, assertThrows(SlideException.class, session::metadata).code());
       assertEquals(0, engine.activeSessions());
       assertEquals(0, engine.inFlightBytes());
     }

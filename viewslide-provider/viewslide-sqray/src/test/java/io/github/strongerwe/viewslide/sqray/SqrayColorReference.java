@@ -51,23 +51,6 @@ final class SqrayColorReference {
     assertTrue(SqrayReferenceIT.digest(rgb).equals(ref.getProperty(key)), key + " RGB mismatch");
   }
 
-  static void validate(Properties ref, int levels) {
-    for (String area : List.of("tile", "cross", "interior")) {
-      boolean distinguishable = false;
-      for (int i = 0; i < levels; i++) {
-        var distinct = new HashSet<String>();
-        for (var options : List.of(RAW, A, B)) {
-          var name = key(i, area, options);
-          var hash = ref.getProperty(name, "");
-          assertTrue(hash.matches("[a-f0-9]{64}"), "Missing or invalid " + name);
-          distinct.add(hash);
-        }
-        distinguishable |= distinct.size() == 3;
-      }
-      assertTrue(distinguishable, "Choose distinguishable markers for " + area);
-    }
-  }
-
   static void compare(Properties ref, SlideSource input, int count, int tw, int th)
       throws Exception {
     var provider = SqraySlideProvider.withExperimentalColor();

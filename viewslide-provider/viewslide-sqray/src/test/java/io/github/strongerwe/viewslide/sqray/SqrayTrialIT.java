@@ -1,7 +1,5 @@
 package io.github.strongerwe.viewslide.sqray;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,8 +15,6 @@ import org.junit.jupiter.api.Test;
 class SqrayTrialIT {
   @Test
   void localTrial() throws Exception {
-    var ref = SqrayReferenceIT.loadReference();
-    assertEquals("trial", ref.getProperty("purpose"));
-    SqrayReferenceIT.compare(ref);
+    SqrayReferenceIT.run(true);
   }
 }

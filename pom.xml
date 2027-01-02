@@ -15,6 +15,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.outputTimestamp>2026-12-28T00:00:00Z</project.build.outputTimestamp>
+    <test.forwardUserProperties>true</test.forwardUserProperties>
   </properties>
   <dependencies>
     <dependency>
@@ -52,6 +53,7 @@
         <version>3.5.4</version>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
+          <promoteUserPropertiesToSystemProperties>${test.forwardUserProperties}</promoteUserPropertiesToSystemProperties>
           <systemPropertyVariables><java.awt.headless>true</java.awt.headless></systemPropertyVariables>
         </configuration>
       </plugin>
@@ -91,6 +93,23 @@
     </plugins>
   </build>
   <profiles>
+    <!-- 实片参数不能作为系统属性进入任一模块的 Surefire 报告，包括失败报告。 -->
+    <profile>
+      <id>trial-openslide</id>
+      <properties><test.forwardUserProperties>false</test.forwardUserProperties></properties>
+    </profile>
+    <profile>
+      <id>verify-openslide</id>
+      <properties><test.forwardUserProperties>false</test.forwardUserProperties></properties>
+    </profile>
+    <profile>
+      <id>trial-sqray</id>
+      <properties><test.forwardUserProperties>false</test.forwardUserProperties></properties>
+    </profile>
+    <profile>
+      <id>verify-sqray</id>
+      <properties><test.forwardUserProperties>false</test.forwardUserProperties></properties>
+    </profile>
     <profile>
       <id>benchmark</id>
       <modules><module>viewslide-benchmark</module></modules>

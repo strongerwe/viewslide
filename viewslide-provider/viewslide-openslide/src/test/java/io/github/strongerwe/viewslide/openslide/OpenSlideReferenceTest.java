@@ -2,6 +2,7 @@ package io.github.strongerwe.viewslide.openslide;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import acceptance.CheckReference;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 
@@ -40,31 +41,34 @@ class OpenSlideReferenceTest {
 
   @Test
   void acceptanceRequiresBothDeclarationsAndAperio() {
-    OpenSlideReference.validate(valid(), false);
+    CheckReference.validateOpenSlide(valid(), false);
     for (String key : new String[] {"authorized", "deidentified", "purpose"}) {
       var ref = valid();
       ref.remove(key);
-      assertThrows(AssertionError.class, () -> OpenSlideReference.validate(ref, false), key);
+      assertThrows(
+          IllegalArgumentException.class, () -> CheckReference.validateOpenSlide(ref, false), key);
     }
     var ref = valid();
     ref.setProperty("vendor", "hamamatsu");
-    assertThrows(AssertionError.class, () -> OpenSlideReference.validate(ref, false));
+    assertThrows(
+        IllegalArgumentException.class, () -> CheckReference.validateOpenSlide(ref, false));
   }
 
   @Test
   void trialCannotQualifyAsAcceptance() {
     var ref = valid();
-    assertThrows(AssertionError.class, () -> OpenSlideReference.validate(ref, true));
+    assertThrows(IllegalArgumentException.class, () -> CheckReference.validateOpenSlide(ref, true));
     ref.setProperty("purpose", "trial");
     ref.setProperty("vendor", "aperio");
-    assertThrows(AssertionError.class, () -> OpenSlideReference.validate(ref, false));
+    assertThrows(
+        IllegalArgumentException.class, () -> CheckReference.validateOpenSlide(ref, false));
     ref.remove("authorized");
     ref.remove("deidentified");
-    OpenSlideReference.validate(ref, true);
+    CheckReference.validateOpenSlide(ref, true);
     ref.setProperty("vendor", "hamamatsu");
-    OpenSlideReference.validate(ref, true);
+    CheckReference.validateOpenSlide(ref, true);
     ref.setProperty("vendor", "other");
-    assertThrows(AssertionError.class, () -> OpenSlideReference.validate(ref, true));
+    assertThrows(IllegalArgumentException.class, () -> CheckReference.validateOpenSlide(ref, true));
   }
 
   @Test
@@ -74,7 +78,10 @@ class OpenSlideReferenceTest {
         new String[] {"thumbnail", "edge.rgb", "level0.x", "level1.rgb", "tolerance"}) {
       var missing = valid();
       missing.remove(key);
-      assertThrows(AssertionError.class, () -> OpenSlideReference.validate(missing, false), key);
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> CheckReference.validateOpenSlide(missing, false),
+          key);
     }
     for (String[] pair :
         new String[][] {
@@ -87,15 +94,18 @@ class OpenSlideReferenceTest {
           {"level1.x", "-1"},
           {"level1.width", "0"},
           {"level0.width", "513"},
+          {"level1.span", "1"},
           {"level1.y", "255"},
           {"level1.x", Long.toString(Long.MAX_VALUE)}
         }) {
       var invalid = valid();
       invalid.setProperty(pair[0], pair[1]);
       assertThrows(
-          AssertionError.class, () -> OpenSlideReference.validate(invalid, false), pair[0]);
+          IllegalArgumentException.class,
+          () -> CheckReference.validateOpenSlide(invalid, false),
+          pair[0]);
     }
     ref.setProperty("tolerance", "0");
-    OpenSlideReference.validate(ref, false);
+    CheckReference.validateOpenSlide(ref, false);
   }
 }

@@ -169,13 +169,17 @@ public final class OpenSlideProvider implements SlideProvider {
     private static PixelBuffer rgb(java.awt.image.BufferedImage image) {
       int w = image.getWidth(), h = image.getHeight();
       byte[] data = new byte[Math.multiplyExact(Math.multiplyExact(w, h), 3)];
+      // OpenSlide Java 0.13.0 的区域和关联图都是预乘 ARGB。直接取通道，
+      // 避免 getRGB() 按内嵌 ICC 转至 sRGB 后仍被标记为 source-rgb。
+      var raster = image.getRaster();
+      int[] rgba = new int[4];
       int p = 0;
       for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
-          int pixel = image.getRGB(x, y);
-          int alpha = pixel >>> 24;
-          for (int shift = 16; shift >= 0; shift -= 8) {
-            data[p++] = (byte) (((pixel >> shift & 255) * alpha + 127) / 255 + 255 - alpha);
+          raster.getPixel(x, y, rgba);
+          int white = 255 - rgba[3];
+          for (int channel = 0; channel < 3; channel++) {
+            data[p++] = (byte) (rgba[channel] + white);
           }
         }
       }

@@ -1,0 +1,31 @@
+# OpenSlide / Aperio SVS。请复制到仓库外，空白项须由样本管理方或独立标定人员填写。
+# 此模板仅适用于正式验收。保留空白代表尚未确认，不得据此执行实片测试。
+purpose=acceptance
+authorized=
+deidentified=
+vendor=aperio
+
+# 原图尺寸及预先登记的每通道整数容差（0 到 4）。thumbnail 表示有无缩略图。
+width=
+height=
+tolerance=
+thumbnail=
+
+# width、height 是本层像素。x、y、span 使用原图像素。
+# rgb 是对指定正方形按面积缩为 1 × 1 后的六位十六进制源通道值，不带井号。
+level0.width=
+level0.height=
+level0.x=
+level0.y=
+level0.span=
+level0.rgb=
+
+level1.width=
+level1.height=
+level1.x=
+level1.y=
+level1.span=
+level1.rgb=
+
+# 最高分辨率 DZI 右下角的最后一个有效像素。
+edge.rgb=

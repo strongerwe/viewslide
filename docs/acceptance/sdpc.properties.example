@@ -1,0 +1,48 @@
+# Sqray / 明场 SDPC。请复制到仓库外，空白声明须由样本管理方核实。
+purpose=acceptance
+authorized=
+deidentified=
+
+# 层数、原生块尺寸、两个方向的微米/像素及物镜倍率。小数点使用英文句点。
+levels=
+tileWidth=
+tileHeight=
+mppX=
+mppY=
+objective=
+
+# 以下列出前两层。按实际层数复制完整段，连续编号到 levels - 1。
+# width、height 已扣除右侧和底部补白。step = 2^shift，第 0 层 shift 为 0。
+# 每层基础六项填独立标定 RGB8 字节的 SHA-256（64 位小写十六进制）。
+# color 项仅在验证调色时填写，此时两种风格的全部窗口都要填写。
+level.0.width=
+level.0.height=
+level.0.shift=0
+level.0.tile=
+level.0.nextTile=
+level.0.cross=
+level.0.edge=
+level.0.interior=
+level.0.corner=
+color.0.tile.real=
+color.0.tile.gorgeous=
+color.0.cross.real=
+color.0.cross.gorgeous=
+color.0.interior.real=
+color.0.interior.gorgeous=
+
+level.1.width=
+level.1.height=
+level.1.shift=
+level.1.tile=
+level.1.nextTile=
+level.1.cross=
+level.1.edge=
+level.1.interior=
+level.1.corner=
+color.1.tile.real=
+color.1.tile.gorgeous=
+color.1.cross.real=
+color.1.cross.gorgeous=
+color.1.interior.real=
+color.1.interior.gorgeous=

@@ -40,14 +40,16 @@
 
 ## 5. M5A OpenSlide 与 SVS
 
-[2027-01-01 OpenSlide 复审](review-v4.md)记录试读与验收分离、验收类检查、独立示例及一份 NDPI 的本地对照。5.2 仍需授权脱敏 Aperio SVS 及独立标定。
+5.2、6.2、6.3 共用[验收手册与模板](../../../docs/acceptance/README.md)。[验收准备复审](review-v7.md)记录清单预检、入口拒绝及合成回归，正式实片任务仍按各自证据判定。
+
+[OpenSlide 复审](review-v4.md)记录试读与验收分离、验收类检查、独立示例及 NDPI 对照。[SVS 复审](review-v5.md)记录本地三层试读、ICC 源通道修复和报告隐私检查。5.2 仍需授权脱敏 Aperio SVS 及独立标定。
 
 - [x] 5.1 [viewslide-provider/viewslide-openslide、父 POM] [AC-13、AC-21] 核实 Java 绑定、原生库来源、版本和平台匹配。按需接入提供者，运行 `./mvnw -Pverify-openslide clean verify`，分别验证缺库、缺样本和零集成用例时失败并说明原因，默认构建仍可运行。
 - [ ] 5.2 [viewslide-provider/viewslide-openslide 集成测试、支持矩阵] [AC-06、AC-21] 获取授权脱敏 SVS 和独立参考，先登记像素容差。按公开 API 在至少两层复测位置、边缘、关联图及关闭计数，仅记录通过的版本、格式变体和平台组合。
 
 ## 6. M5B Sqray 与 SDPC
 
-[2026-12-31 复审记录](review-v2.md)覆盖 6.1 的工程验证。6.2 已有基础实现和本地试读记录，试读样本不计入验收。[2027-01-01 调色复审](review-v3.md)记录 6.3 的实验入口、独立像素对照、故障注入及示例。6.2、6.3 继续等待授权脱敏样本和独立标定。
+[2026-12-31 复审记录](review-v2.md)覆盖 6.1 的工程验证。6.2 已有基础实现和本地试读记录，试读样本不计入验收。[2027-01-01 调色复审](review-v3.md)记录 6.3 的实验入口、独立像素对照、故障注入及示例。[2027-01-02 SDPC 复审](review-v6.md)补充单模块校验、报告隐私、非整数缩放、缓存隔离和释放检查。6.2、6.3 继续等待授权脱敏样本和独立标定。
 
 - [x] 6.1 [viewslide-provider/viewslide-sqray、父 POM] [AC-13、AC-22、AC-33] 核对目标头文件、ABI、依赖、通道顺序和坐标范围。运行 `./mvnw -Pverify-sqray clean verify`，验证缺库、缺样本和零集成用例明确失败，签名未核实时不尝试调用，其他插件不受影响。
 - [ ] 6.2 [viewslide-provider/viewslide-sqray 区域与瓦片适配、集成测试] [AC-02、AC-22、AC-33] 以有授权的脱敏 SDPC 对照独立位置和颜色标记。核实相邻层比例、原点、BGRA 转换、边缘与原生缓冲归还，按平台记录基础读片结论。

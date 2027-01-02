@@ -8,6 +8,25 @@
   </parent>
   <artifactId>viewslide-provider</artifactId>
   <packaging>pom</packaging>
+  <build>
+    <plugins>
+      <!-- 独立清单工具与两个插件的集成测试复用同一份源码，只编入测试目录。 -->
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.build.testSourceDirectory}</compileSourceRoot>
+                <compileSourceRoot>${maven.multiModuleProjectDirectory}/scripts/java</compileSourceRoot>
+              </compileSourceRoots>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
   <profiles>
     <profile>
       <id>trial-openslide</id>
@@ -24,40 +43,10 @@
     <profile>
       <id>trial-sqray</id>
       <modules><module>viewslide-sqray</module></modules>
-      <properties><sqray.integration>SqrayTrialIT</sqray.integration></properties>
     </profile>
     <profile>
       <id>verify-sqray</id>
       <modules><module>viewslide-sqray</module></modules>
-      <properties><sqray.integration>SqrayReferenceIT</sqray.integration></properties>
-      <build>
-        <plugins>
-          <plugin>
-            <artifactId>maven-antrun-plugin</artifactId>
-            <inherited>false</inherited>
-            <executions>
-              <execution>
-                <id>validate-sqray</id>
-                <phase>validate</phase>
-                <goals><goal>run</goal></goals>
-                <configuration>
-                  <target>
-                    <fail message="Sqray acceptance requires SqrayReferenceIT">
-                      <condition><not><equals arg1="${sqray.integration}" arg2="SqrayReferenceIT"/></not></condition>
-                    </fail>
-                    <available file="${sqray.library}" type="file" property="sqray.has.library"/>
-                    <fail unless="sqray.has.library" message="Sqray library missing (-Dsqray.library)"/>
-                    <available file="${sqray.sample}" type="file" property="sqray.has.sample"/>
-                    <fail unless="sqray.has.sample" message="Authorized Sqray sample missing (-Dsqray.sample)"/>
-                    <available file="${sqray.reference}" type="file" property="sqray.has.reference"/>
-                    <fail unless="sqray.has.reference" message="Independent Sqray reference missing (-Dsqray.reference)"/>
-                  </target>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
-      </build>
     </profile>
     <profile>
       <id>test-openslide</id>
